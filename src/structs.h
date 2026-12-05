@@ -1,8 +1,15 @@
 #pragma once
 
-#include "cglm/types.h"
-#include "headers.h"
-#include <stddef.h>
+#include <GLFW/glfw3.h> // GLFWwindow
+#include <cglm/types.h> // vec3
+#include <stdbool.h>
+#include <stddef.h> // offsetof
+#include <stdint.h>
+#include <vulkan/vulkan.h>
+
+// Forward declaration: only a pointer is stored here, so the full Nuklear
+// header isn't needed (including ui.h here would create an include cycle).
+struct nk_context;
 
 typedef struct {
   const char *applicationName;
@@ -23,6 +30,14 @@ typedef struct {
   float boundingRadius;
 
 } Config;
+
+typedef struct {
+  VkImage *images;
+  VkImageView *imageViews;
+  VkDeviceMemory *memories;
+  VkSampler sampler;
+  struct nk_context *context;
+} OverlayUI;
 typedef struct {
   uint32_t imageCount;
   VkSwapchainKHR handle;
@@ -32,13 +47,12 @@ typedef struct {
   VkColorSpaceKHR colorSpace;
   VkExtent2D imageExtend;
   uint32_t imageAcquiredIndex;
-
 } Swapchain;
 typedef struct {
   GLFWwindow *handle;
   VkSurfaceKHR surface;
   Swapchain swapchain;
-
+  OverlayUI ui;
 } Window;
 typedef struct {
   uint32_t queueFamily;
@@ -70,6 +84,7 @@ typedef struct {
   VkDescriptorSet *descriptorSets; // jeden na obraz swapchaina
 
   BufferData sphereData;
+  BufferData operationData;
 } Renderer;
 
 typedef struct {
@@ -96,19 +111,47 @@ typedef struct {
   vec3 cameraData;      // offset 32 (xy = resolution, z = fov in radians)
   float boundingRadius; // offset 44
   uint32_t sphereCount; // offset 48
-} PushConstants;        // 52 bytes
+  uint32_t operationCount; //offset 52
+  float _pad2;
+} PushConstants;
 
 _Static_assert(offsetof(PushConstants, playerRotation) == 16, "PC layout");
 _Static_assert(offsetof(PushConstants, cameraData) == 32, "PC layout");
 _Static_assert(offsetof(PushConstants, boundingRadius) == 44, "PC layout");
 _Static_assert(offsetof(PushConstants, sphereCount) == 48, "PC layout");
+_Static_assert(offsetof(PushConstants, operationCount) == 52, "PC layout");
+
+
 
 typedef struct {
   float center[3];
   float radius;
 } Sphere;
 
+typedef struct {
+  int operationType;
+  int arg1, arg2; // index in a SFD's array
+  float k;
+} BooleanOperation;
+
+typedef struct {
+  vec3 cellPosition;
+  vec3 cellSize;
+} RepetionOperation;
+
+typedef struct {
+  int sphereBuffer;
+  int cubeBuffer;
+  int operatorBuffer;
+} NextIndex;
+
 enum swapchainBuffering {
   SWAPCHAIN_DOUBLE_BUFFERING = 2,
   SWAPCHAIN_TRIPLE_BUFFERING = 3,
+};
+
+enum operationTypes {
+  OPERATION_TYPE_UNION = 1,
+  OPERATION_TYPE_INTERSECTION = 2,
+  OPERATION_TYPE_DIFFERENCE = 3,
 };

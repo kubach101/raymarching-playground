@@ -1,10 +1,13 @@
 #pragma once
 
-#include "headers.h"
 #include "structs.h"
 #include "utils.h"
+#include <GLFW/glfw3.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <vulkan/vulkan.h>
 
 void acquireSwapchainImage(State *state) {
   PANIC_IF(vkAcquireNextImageKHR(state->context.device,

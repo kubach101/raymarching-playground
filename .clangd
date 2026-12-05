@@ -13,5 +13,18 @@ CompileFlags:
     - C:/VulkanSDK/1.4.357.0/include
     - -IC:/Raymarching/build-clangd/_deps/glfw-src/include
     - -IC:/Raymarching/build-clangd/_deps/cglm-src/include
+    - -isystem
+    - C:/Raymarching/build-clangd/_deps/nuklear-src
+    - -isystem
+    - C:/Raymarching/build-clangd/_deps/nuklear-src/demo/glfw_vulkan
     - -DCGLM_FORCE_DEPTH_ZERO_TO_ONE
+    - -DGLFW_INCLUDE_VULKAN
+    # Nuklear feature flags (keep in sync with CMakeLists.txt)
+    - -DNK_INCLUDE_FIXED_TYPES
+    - -DNK_INCLUDE_STANDARD_IO
+    - -DNK_INCLUDE_STANDARD_VARARGS
+    - -DNK_INCLUDE_DEFAULT_ALLOCATOR
+    - -DNK_INCLUDE_VERTEX_BUFFER_OUTPUT
+    - -DNK_INCLUDE_FONT_BAKING
+    - -DNK_INCLUDE_DEFAULT_FONT
     - -DSHADER_DIR="C:/Raymarching/build-clangd/shaders/"

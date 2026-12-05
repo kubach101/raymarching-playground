@@ -1,6 +1,8 @@
-#include "cglm/util.h"
+#include "structs.h"
 #include "toolkit.h"
 #include <stdbool.h>
+#include <stdlib.h> // EXIT_SUCCESS
+#include <vulkan/vulkan.h>
 
 int main(void) {
   State state = {

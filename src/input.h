@@ -1,9 +1,9 @@
 #pragma once
 
-#include "GLFW/glfw3.h"
-#include "cglm/util.h"
-#include "cglm/vec3.h"
 #include "structs.h"
+#include <GLFW/glfw3.h>
+#include <cglm/util.h> // glm_rad, glm_clamp
+#include <cglm/vec3.h>
 #include <math.h>
 
 void handleInput(State *state, float dt) {
@@ -12,6 +12,9 @@ void handleInput(State *state, float dt) {
 
   float speed = 3.0f;              // units per second
   float rotSpeed = glm_rad(60.0f); // radians per second
+
+  if (glfwGetKey(w, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS)
+    speed = 8.0f;
 
   // Rotation (x = pitch, y = yaw, z = roll), matches cameraRotation() in shader
   if (glfwGetKey(w, GLFW_KEY_UP) == GLFW_PRESS)

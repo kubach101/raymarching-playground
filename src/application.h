@@ -1,12 +1,12 @@
 #pragma once
 
-#include "GLFW/glfw3.h"
 #include "context.h"
 #include "input.h"
 #include "renderer.h"
 #include "structs.h"
 #include "utils.h"
 #include "window.h"
+#include <GLFW/glfw3.h>
 
 void init(State *state) {
   setupErrorHandeling();

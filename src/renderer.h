@@ -1,17 +1,19 @@
 #pragma once
+
 #include "buffers.h"
-#include "cglm/types.h"
 #include "structs.h"
 #include "utils.h"
+#include <cglm/util.h> // glm_rad
+#include <cglm/vec3.h> // glm_vec3_copy
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include <string.h>
+#include <vulkan/vulkan.h>
 
 void createComputePipeline(State *state) {
   size_t shaderSize;
   uint32_t *shaderCode =
-      readSpirvFile(SHADER_DIR "raymarching.comp.spv", &shaderSize);
+      readShader("raymarching.comp.spv", &shaderSize);
 
   VkShaderModule shaderModule;
   PANIC_IF(vkCreateShaderModule(
@@ -19,7 +21,8 @@ void createComputePipeline(State *state) {
                &(VkShaderModuleCreateInfo){
                    .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
                    .pCode = shaderCode,
-                   .codeSize = shaderSize},
+                   .codeSize = shaderSize,
+               },
                state->config.allocator, &shaderModule),
            "Couldn't create compute shader module\n");
 
@@ -32,12 +35,16 @@ void createComputePipeline(State *state) {
        .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
        .descriptorCount = 1,
        .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
+{.binding = 2,
+.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+.descriptorCount = 1,
+.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
   };
   PANIC_IF(vkCreateDescriptorSetLayout(
                state->context.device,
                &(VkDescriptorSetLayoutCreateInfo){
                    .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
-                   .bindingCount = sizeof(bindings) / sizeof(*bindings),
+                   .bindingCount = ARRAY_COUNT(bindings),
                    .pBindings = bindings},
                state->config.allocator, &state->renderer.descriptorSetLayout),
            "Couldn't create descriptor set layout\n");
@@ -172,6 +179,7 @@ void createRenderer(State *state) {
   createComputePipeline(state);
 
   createSphereBuffer(state);
+    createOperationBuffer(state);
   createDescriptors(state);
 
   createCommandPool(state);
@@ -186,10 +194,10 @@ void destroyRenderer(State *state) {
   destroyCommandPool(state);
   free(state->renderer.commandBuffers);
   destroyDescriptors(state);
+    destroyOperationBuffer(state);
   destroySphereBuffer(state);
   destroyComputePipeline(state);
 }
-
 void recordCommandBuffer(State *state) {
 
   VkCommandBuffer commandBuffer = *state->renderer.commandBuffers;
@@ -202,6 +210,7 @@ void recordCommandBuffer(State *state) {
                      glm_rad(state->config.fov)}, // shader expects radians
       .boundingRadius = state->config.boundingRadius,
       .sphereCount = state->renderer.sphereData.objectCount,
+      .operationCount = state->renderer.operationData.objectCount,
   };
   glm_vec3_copy(state->player.position, pushConstants.playerPosition);
   glm_vec3_copy(state->player.rotation, pushConstants.playerRotation);

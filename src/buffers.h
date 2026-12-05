@@ -1,10 +1,13 @@
 #pragma once
 
-#include "cglm/types.h"
 #include "structs.h"
 #include "utils.h"
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h> // memcpy
+#include <vulkan/vulkan.h>
 
 void createStorageBuffer(State *state, BufferData *buffer, const void *data,
                          size_t objectSize, uint32_t objectCount) {
@@ -29,23 +32,10 @@ void createStorageBuffer(State *state, BufferData *buffer, const void *data,
   vkGetPhysicalDeviceMemoryProperties(state->context.physicalDevice,
                                       &physicalDeviceMemoryProperties);
 
-  uint32_t memoryPropertiesIndex = UINT32_MAX;
-  VkMemoryPropertyFlags wantedFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-                                      VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-  for (uint32_t i = 0; i < physicalDeviceMemoryProperties.memoryTypeCount;
-       i++) {
-    bool allowedByBuffer = (memoryRequirements.memoryTypeBits & (1u << i)) != 0;
-    bool hasWantedFlags =
-        (physicalDeviceMemoryProperties.memoryTypes[i].propertyFlags &
-         wantedFlags) == wantedFlags;
-
-    if (allowedByBuffer && hasWantedFlags) {
-      memoryPropertiesIndex = i;
-      break;
-    }
-  }
-  PANIC_IF(memoryPropertiesIndex == UINT32_MAX,
-           "Memory doesn't have propperties needed\n");
+  uint32_t memoryPropertiesIndex = getMemoryPropertiesIndex(
+      &physicalDeviceMemoryProperties, memoryRequirements,
+      VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+          VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
 
   PANIC_IF(vkAllocateMemory(state->context.device,
                             &(VkMemoryAllocateInfo){
@@ -75,12 +65,24 @@ void destroyStorageBuffer(State *state, BufferData *buffer) {
 void createSphereBuffer(State *state) {
   Sphere spheres[] = {
       {.center = {0.0f, 0.0f, 0.0f}, .radius = 1.0f},
+      {.center = {0.5f, 0.5f, 0.5f}, .radius = 1.0f},
   };
   createStorageBuffer(state, &state->renderer.sphereData, spheres,
-                      sizeof(*spheres), sizeof(spheres) / sizeof(*spheres));
+                      sizeof(*spheres), ARRAY_COUNT(spheres));
 }
 void destroySphereBuffer(State *state) {
   destroyStorageBuffer(state, &state->renderer.sphereData);
+}
+
+void createOperationBuffer(State *state) {
+    BooleanOperation operations[] = {
+        {.operationType = OPERATION_TYPE_DIFFERENCE, .arg1 = 0, .arg2 = 1, . k = 1.0f}
+    };
+    createStorageBuffer(state, &state->renderer.operationData, operations, sizeof(*operations), ARRAY_COUNT(operations));
+
+}
+void destroyOperationBuffer(State *state) {
+    destroyStorageBuffer(state, &state->renderer.operationData);
 }
 
 void createDescriptors(State *state) {
@@ -91,6 +93,8 @@ void createDescriptors(State *state) {
       {.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
        .descriptorCount = imageCount},
       {.type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = imageCount},
+{.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+.descriptorCount = imageCount},
   };
 
   PANIC_IF(vkCreateDescriptorPool(
@@ -98,7 +102,7 @@ void createDescriptors(State *state) {
                &(VkDescriptorPoolCreateInfo){
                    .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
                    .maxSets = imageCount,
-                   .poolSizeCount = sizeof(poolSizes) / sizeof(*poolSizes),
+                   .poolSizeCount = ARRAY_COUNT(poolSizes),
                    .pPoolSizes = poolSizes,
                },
                state->config.allocator, &state->renderer.descriptorPool),
@@ -146,8 +150,17 @@ void createDescriptors(State *state) {
                  .imageView = state->window.swapchain.imageViews[i],
                  .imageLayout =
                      VK_IMAGE_LAYOUT_GENERAL}}, // storage image = GENERAL
+        {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+        .dstSet = state->renderer.descriptorSets[i],
+        .dstBinding = 2,
+        .descriptorCount = 1,
+        .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+        .pBufferInfo = &(VkDescriptorBufferInfo){
+        .buffer = state->renderer.operationData.handle,
+        .range = VK_WHOLE_SIZE,
+        }},
     };
-    vkUpdateDescriptorSets(state->context.device, 2, writes, 0, NULL);
+    vkUpdateDescriptorSets(state->context.device, ARRAY_COUNT(writes), writes, 0, NULL);
   }
 }
 void destroyDescriptors(State *state) {

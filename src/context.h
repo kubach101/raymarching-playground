@@ -2,6 +2,13 @@
 
 #include "structs.h"
 #include "utils.h"
+#include <GLFW/glfw3.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h> // strcmp
+#include <vulkan/vulkan.h>
 
 bool isLayerAvailable(const char *layerName) {
   uint32_t layerCount;

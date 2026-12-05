@@ -5,8 +5,19 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 layout(std430, set = 0, binding = 0) readonly buffer SphereBuffer {
     vec4 spheres[]; // xyz -> center, w -> radius
 };
-
 layout(set = 0, binding = 1) uniform writeonly image2D outImage;
+
+
+struct Operation{
+  int type;
+  int arg1, arg2;
+  float k;
+} ;
+
+
+layout(std430, set = 0, binding = 2) readonly buffer OperationBuffer {
+    Operation operations[];
+};
 
 layout(push_constant) uniform PushConstants {
     vec3  playerPosition;
@@ -14,8 +25,8 @@ layout(push_constant) uniform PushConstants {
     vec3  cameraData;     // xy = resolution, z = fov
     float boundingRadius;
     uint  sphereCount;
+    uint operationCount;
 } pc;
-
 
 // Raymarching math
 const int   MAX_STEPS   = 128;
@@ -31,15 +42,39 @@ vec3 repeat(vec3 p, vec3 c) {
     return p - c * round(p / c);   // komórka wycentrowana w 0, zakres [-c/2, c/2]
 }
 
-float sceneSDF(vec3 p) {
-    vec3 q = repeat(p, CELL);
-    float d = 1e20;
-    for (uint i = 0; i < pc.sphereCount; i++)
-        d = min(d, sphereSDF(q, spheres[i]));
-    return d;
+//boolean operators:
+float unionf(float sfd1, float sfd2, float k){
+    return min(sfd1, sfd2);
+}
+float intersectionf(float sfd1, float sfd2, float k){
+    return max(sfd1, sfd2);
+}
+float diffrencef(float sfd1, float sfd2){
+    return max(sfd1, -sfd2);
 }
 
+float sceneSDF(vec3 p) {
+    vec3 q = p;//repeat(p, CELL);
+    float d = 1e20;
+    for (uint i = 0; i < pc.sphereCount; i++) {
 
+        bool consumed = false;
+        for (uint j = 0; j < pc.operationCount; j++)
+            if (operations[j].arg2 == int(i)) { consumed = true; break; }
+        if (consumed) continue;
+
+        float a = sphereSDF(q, spheres[i]);
+        for (uint j = 0; j < pc.operationCount; j++) {
+            if (operations[j].arg1 != int(i)) continue;
+            float b = sphereSDF(q, spheres[operations[j].arg2]);
+            if      (operations[j].type == 1) a = unionf(a, b, operations[j].k);
+            else if (operations[j].type == 2) a = intersectionf(a, b, operations[j].k);
+            else if (operations[j].type == 3) a = diffrencef(a, b);
+        }
+        if(!consumed)d = min(d, a);
+    }
+    return d;
+}
 vec3 calcNormal(vec3 p) {
     const vec2 e = vec2(0.001, 0.0);
     return normalize(vec3(
