@@ -19,7 +19,7 @@ int main(void) {
               .swapchainBuffering = SWAPCHAIN_TRIPLE_BUFFERING,
               .backgroundColor = {{0.03f, 0.03f, 0.03f, 1.0f}},
               .fov = 45.0f,
-              .boundingRadius = 100.0f,
+              .boundingRadius = 160.0f,
           },
 
   };

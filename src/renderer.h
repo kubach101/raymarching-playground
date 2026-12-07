@@ -178,6 +178,7 @@ void destroySyncObjects(State *state) {
 void createRenderer(State *state) {
   createComputePipeline(state);
 
+    writeInterpretedBuffers(state);
   createSphereBuffer(state);
     createOperationBuffer(state);
   createDescriptors(state);

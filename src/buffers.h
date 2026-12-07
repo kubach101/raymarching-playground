@@ -8,9 +8,10 @@
 #include <stdlib.h>
 #include <string.h> // memcpy
 #include <vulkan/vulkan.h>
+#include "buf_input.h"
 
 void createStorageBuffer(State *state, BufferData *buffer, const void *data,
-                         size_t objectSize, uint32_t objectCount) {
+                         size_t objectSize, uint32_t objectCount, int flags) {
   buffer->objectCount = objectCount;
   VkDeviceSize size = (VkDeviceSize)objectSize * objectCount;
 
@@ -48,7 +49,8 @@ void createStorageBuffer(State *state, BufferData *buffer, const void *data,
   PANIC_IF(vkBindBufferMemory(state->context.device, buffer->handle,
                               buffer->memory, 0),
            "Couldn't bind buffer\n");
-  PANIC_IF(vkMapMemory(state->context.device, buffer->memory, 0, VK_WHOLE_SIZE,
+  PANIC_IF(
+      vkMapMemory(state->context.device, buffer->memory, 0, VK_WHOLE_SIZE,
                        0, &buffer->mapped),
            "Couldn't map memory\n");
 
@@ -63,22 +65,18 @@ void destroyStorageBuffer(State *state, BufferData *buffer) {
 }
 
 void createSphereBuffer(State *state) {
-  Sphere spheres[] = {
-      {.center = {0.0f, 0.0f, 0.0f}, .radius = 1.0f},
-      {.center = {0.5f, 0.5f, 0.5f}, .radius = 1.0f},
-  };
-  createStorageBuffer(state, &state->renderer.sphereData, spheres,
-                      sizeof(*spheres), ARRAY_COUNT(spheres));
+
+  createStorageBuffer(state, &state->renderer.sphereData, state->data.spheres,
+  sizeof(Sphere), state->data.sphereCount, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
 }
 void destroySphereBuffer(State *state) {
   destroyStorageBuffer(state, &state->renderer.sphereData);
 }
 
 void createOperationBuffer(State *state) {
-    BooleanOperation operations[] = {
-        {.operationType = OPERATION_TYPE_DIFFERENCE, .arg1 = 0, .arg2 = 1, . k = 1.0f}
-    };
-    createStorageBuffer(state, &state->renderer.operationData, operations, sizeof(*operations), ARRAY_COUNT(operations));
+    createStorageBuffer(state, &state->renderer.operationData, state->data.operations, sizeof(BooleanOperation), state->data.operationCount, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+          VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
 
 }
 void destroyOperationBuffer(State *state) {

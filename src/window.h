@@ -183,7 +183,14 @@ void createSwapchain(State *state) {
 
   state->window.swapchain.format = surfaceFormat.format;
   state->window.swapchain.colorSpace = surfaceFormat.colorSpace;
-  state->window.swapchain.imageExtend = surfaceCapabilities.currentExtent;
+    VkExtent2D extent = surfaceCapabilities.currentExtent;
+    if (extent.width == UINT32_MAX) {
+        int w, h;
+        glfwGetFramebufferSize(state->window.handle, &w, &h);
+        extent.width  = clamp((uint32_t)w, surfaceCapabilities.minImageExtent.width,  surfaceCapabilities.maxImageExtent.width);
+        extent.height = clamp((uint32_t)h, surfaceCapabilities.minImageExtent.height, surfaceCapabilities.maxImageExtent.height);
+    }state->window.swapchain.imageExtend = extent;
+
 
   PANIC_IF(
       !(surfaceCapabilities.supportedUsageFlags & VK_IMAGE_USAGE_STORAGE_BIT),

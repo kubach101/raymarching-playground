@@ -11,23 +11,27 @@
 #include <vulkan/vulkan.h>
 
 bool isLayerAvailable(const char *layerName) {
-  uint32_t layerCount;
-  PANIC_IF(vkEnumerateInstanceLayerProperties(&layerCount, NULL),
-           "Couldn't get instance layers count\n");
-  VkLayerProperties *layers = malloc(layerCount * sizeof(VkLayerProperties));
-  PANIC_IF(layers == NULL, "Couldn't allocate layers\n");
-  PANIC_IF(vkEnumerateInstanceLayerProperties(&layerCount, layers),
-           "Couldn't enumerate instance layers\n");
+    uint32_t layerCount = 0;
+    PANIC_IF(vkEnumerateInstanceLayerProperties(&layerCount, NULL),
+             "Couldn't get instance layers count\n");
 
-  bool found = false;
-  for (uint32_t layerIndex = 0; layerIndex < layerCount; layerIndex++) {
-    if (strcmp(layers[layerIndex].layerName, layerName) == 0) {
-      found = true;
-      break;
+    if (layerCount == 0)
+        return false;
+
+    VkLayerProperties *layers = malloc(layerCount * sizeof(VkLayerProperties));
+    PANIC_IF(layers == NULL && layerCount != 0, "Couldn't allocate layers\n");
+    PANIC_IF(vkEnumerateInstanceLayerProperties(&layerCount, layers),
+             "Couldn't enumerate instance layers\n");
+
+    bool found = false;
+    for (uint32_t layerIndex = 0; layerIndex < layerCount; layerIndex++) {
+        if (strcmp(layers[layerIndex].layerName, layerName) == 0) {
+            found = true;
+            break;
+        }
     }
-  }
-  free(layers);
-  return found;
+    free(layers);
+    return found;
 }
 void createInstance(State *state) {
   const char *layers[] = {"VK_LAYER_KHRONOS_validation"};

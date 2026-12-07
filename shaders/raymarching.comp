@@ -54,7 +54,7 @@ float diffrencef(float sfd1, float sfd2){
 }
 
 float sceneSDF(vec3 p) {
-    vec3 q = p;//repeat(p, CELL);
+    vec3 q = repeat(p, CELL);
     float d = 1e20;
     for (uint i = 0; i < pc.sphereCount; i++) {
 

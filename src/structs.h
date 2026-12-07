@@ -11,6 +11,19 @@
 // header isn't needed (including ui.h here would create an include cycle).
 struct nk_context;
 
+
+typedef struct {
+  float center[3];
+  float radius;
+} Sphere;
+
+typedef struct {
+  int operationType;
+  int arg1, arg2; // index in a SFD's array
+  float k;
+} BooleanOperation;
+
+
 typedef struct {
   const char *applicationName;
   const char *engineName;
@@ -93,13 +106,6 @@ typedef struct {
   vec3 up;
 } Player;
 
-typedef struct {
-  Config config;
-  Window window;
-  Context context;
-  Renderer renderer;
-  Player player;
-} State;
 
 // Must match the push_constant block in raymarching.frag (std430: vec3 aligns
 // to 16 bytes, so each vec3 that is followed by another vec3 needs padding)
@@ -115,6 +121,16 @@ typedef struct {
   float _pad2;
 } PushConstants;
 
+typedef struct {
+  PushConstants pushConstants;
+  BufferData sphereData;
+  BufferData operationData;
+  Sphere *spheres;
+  uint32_t sphereCount;
+  BooleanOperation *operations;
+  uint32_t operationCount;
+}Data;
+
 _Static_assert(offsetof(PushConstants, playerRotation) == 16, "PC layout");
 _Static_assert(offsetof(PushConstants, cameraData) == 32, "PC layout");
 _Static_assert(offsetof(PushConstants, boundingRadius) == 44, "PC layout");
@@ -122,28 +138,19 @@ _Static_assert(offsetof(PushConstants, sphereCount) == 48, "PC layout");
 _Static_assert(offsetof(PushConstants, operationCount) == 52, "PC layout");
 
 
-
 typedef struct {
-  float center[3];
-  float radius;
-} Sphere;
-
-typedef struct {
-  int operationType;
-  int arg1, arg2; // index in a SFD's array
-  float k;
-} BooleanOperation;
+  Config config;
+  Window window;
+  Context context;
+  Renderer renderer;
+  Player player;
+  Data data;
+} State;
 
 typedef struct {
   vec3 cellPosition;
   vec3 cellSize;
 } RepetionOperation;
-
-typedef struct {
-  int sphereBuffer;
-  int cubeBuffer;
-  int operatorBuffer;
-} NextIndex;
 
 enum swapchainBuffering {
   SWAPCHAIN_DOUBLE_BUFFERING = 2,
