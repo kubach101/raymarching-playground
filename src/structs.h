@@ -84,6 +84,15 @@ typedef struct {
   uint32_t objectCount;
 } BufferData;
 typedef struct {
+
+  VkDescriptorPool descriptorPool;
+  VkDescriptorSetLayout perImagelayout;
+  VkDescriptorSet *perImageSets;
+
+  VkDescriptorSetLayout singleLayout;
+  VkDescriptorSet singleSet;
+}DescriptorSets;
+typedef struct {
   VkPipeline computePipeline;
   VkPipelineLayout computePipelineLayout;
   VkCommandPool commandPool;
@@ -92,12 +101,8 @@ typedef struct {
   VkSemaphore *renderFinishedSemaphores;
   VkFence inFlightFence;
 
-  VkDescriptorSetLayout descriptorSetLayout;
-  VkDescriptorPool descriptorPool;
-  VkDescriptorSet *descriptorSets; // jeden na obraz swapchaina
+  DescriptorSets descriptor;
 
-  BufferData sphereData;
-  BufferData operationData;
 } Renderer;
 
 typedef struct {
@@ -116,27 +121,31 @@ typedef struct {
   float _pad1;          // offset 28
   vec3 cameraData;      // offset 32 (xy = resolution, z = fov in radians)
   float boundingRadius; // offset 44
-  uint32_t sphereCount; // offset 48
-  uint32_t operationCount; //offset 52
-  float _pad2;
+  uint32_t objectCount;
+  float _pad2, _pad3;
 } PushConstants;
+
+// Must match Object in raymarching.comp (std430: the struct is 16-byte
+// aligned, so each element is 56 bytes of data rounded up to 64)
+typedef struct {
+  vec4 xyzr;     // offset 0  (pos, sphere radius)
+  vec4 qrot;     // offset 16 (rotation quaternion, cglm versor: w last)
+  vec4 dimk;     // offset 32 (cube size in xyz)
+  float k;       // offset 48 (smoothing)
+  uint32_t type; // offset 52
+  float _pad0, _pad1; // -> 64
+}Object;
+
+_Static_assert(offsetof(Object, dimk) == 32, "Object layout");
+_Static_assert(offsetof(Object, k) == 48, "Object layout");
+_Static_assert(offsetof(Object, type) == 52, "Object layout");
+_Static_assert(sizeof(Object) == 64, "Object layout");
 
 typedef struct {
   PushConstants pushConstants;
-  BufferData sphereData;
-  BufferData operationData;
-  Sphere *spheres;
-  uint32_t sphereCount;
-  BooleanOperation *operations;
-  uint32_t operationCount;
+  BufferData objBuffer;
+  Object *objects;
 }Data;
-
-_Static_assert(offsetof(PushConstants, playerRotation) == 16, "PC layout");
-_Static_assert(offsetof(PushConstants, cameraData) == 32, "PC layout");
-_Static_assert(offsetof(PushConstants, boundingRadius) == 44, "PC layout");
-_Static_assert(offsetof(PushConstants, sphereCount) == 48, "PC layout");
-_Static_assert(offsetof(PushConstants, operationCount) == 52, "PC layout");
-
 
 typedef struct {
   Config config;
@@ -147,18 +156,20 @@ typedef struct {
   Data data;
 } State;
 
-typedef struct {
-  vec3 cellPosition;
-  vec3 cellSize;
-} RepetionOperation;
-
 enum swapchainBuffering {
   SWAPCHAIN_DOUBLE_BUFFERING = 2,
   SWAPCHAIN_TRIPLE_BUFFERING = 3,
 };
 
 enum operationTypes {
-  OPERATION_TYPE_UNION = 1,
-  OPERATION_TYPE_INTERSECTION = 2,
-  OPERATION_TYPE_DIFFERENCE = 3,
+    SPHERE = 0,
+    CUBE = 1,
+    UNION = 2,
+   INTERSECTION = 3,
+  DIFFERENCE = 4,
+};
+
+enum DescriptorSetCount {
+    LAYOUT_CONSTANT = 1,
+    LAYOUT_PER_IMAGE = 2,
 };

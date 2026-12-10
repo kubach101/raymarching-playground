@@ -5,7 +5,22 @@
 #include <vulkan/vulkan.h>
 
 int main(void) {
-  State state = {
+
+    Object objects[] = {
+        {
+            .type = SPHERE,
+            .xyzr = {0.0f, 0.0f, 0.0f, 1.0f},
+        },
+        {
+        .type = SPHERE,
+        .xyzr = {0.5f, 0.0f, 0.0f, 1.0f},
+        },
+        {
+        .type = DIFFERENCE,
+        }
+    };
+
+  State state ={
       .config =
           {
               .windowTitle = "raymarching playground",
@@ -21,7 +36,10 @@ int main(void) {
               .fov = 45.0f,
               .boundingRadius = 160.0f,
           },
-
+      .data = {
+      .objects = objects,
+      .objBuffer={
+      .objectCount = ARRAY_COUNT(objects),}}
   };
 
   init(&state);

@@ -1,0 +1,17 @@
+
+//eg. 1
+smooth(k) union{
+            cube[
+            pos(x,y,z);
+            rotation(x,y,z);
+            size(a, b, c)]
+            sphere[
+            pos(x,y,z);
+            rad(r)]
+            }
+
+//eg. 2
+smooth(k) union{
+            cube[pos(x,y,z); rotation(x,y,z); size(a, b, c)]
+            sphere[ pos(x,y,z); rad(r)]
+            }

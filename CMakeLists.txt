@@ -45,8 +45,8 @@ add_executable(raymarching
         src/context.h
         src/window.h
         src/renderer.h
-        src/interpreter.h
-        src/buf_input.h)
+        src/parse.h
+)
 
 target_link_libraries(raymarching PRIVATE Vulkan::Vulkan glfw cglm::cglm nuklear m)
 

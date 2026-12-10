@@ -2,78 +2,73 @@
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
-layout(std430, set = 0, binding = 0) readonly buffer SphereBuffer {
-    vec4 spheres[]; // xyz -> center, w -> radius
+// Must match Object in structs.h (std430: 64 bytes per element)
+struct Object{
+    vec4 xyzr;  // offset 0  (pos, sphere radius)
+    vec4 qrot;  // offset 16 (rotation quaternion, w last)
+    vec4 dimk;  // offset 32 (cube size in xyz)
+    float k;    // offset 48 (smoothing)
+    uint type;  // offset 52
 };
-layout(set = 0, binding = 1) uniform writeonly image2D outImage;
-
-
-struct Operation{
-  int type;
-  int arg1, arg2;
-  float k;
-} ;
-
-
-layout(std430, set = 0, binding = 2) readonly buffer OperationBuffer {
-    Operation operations[];
+layout(std430, set = 0, binding = 0) readonly buffer ObjBuffer{
+    Object objects[];
 };
-
+layout(set = 1, binding = 0) uniform writeonly image2D outImage;
 layout(push_constant) uniform PushConstants {
     vec3  playerPosition;
     vec3  playerRotation;
     vec3  cameraData;     // xy = resolution, z = fov
     float boundingRadius;
-    uint  sphereCount;
-    uint operationCount;
+    uint  objCount;
 } pc;
 
 // Raymarching math
 const int   MAX_STEPS   = 128;
 const float HIT_EPSILON = 0.001;
 
-float sphereSDF(vec3 p, vec4 s) {
+float sdf_sphere(vec4 s, vec3 p) {
     return length(p - s.xyz) - s.w;
 }
-
 const vec3 CELL = vec3(5.0); // rozmiar komórki powtarzania
-
 vec3 repeat(vec3 p, vec3 c) {
     return p - c * round(p / c);   // komórka wycentrowana w 0, zakres [-c/2, c/2]
 }
-
 //boolean operators:
-float unionf(float sfd1, float sfd2, float k){
-    return min(sfd1, sfd2);
-}
-float intersectionf(float sfd1, float sfd2, float k){
-    return max(sfd1, sfd2);
-}
-float diffrencef(float sfd1, float sfd2){
-    return max(sfd1, -sfd2);
-}
 
-float sceneSDF(vec3 p) {
-    vec3 q = repeat(p, CELL);
-    float d = 1e20;
-    for (uint i = 0; i < pc.sphereCount; i++) {
 
-        bool consumed = false;
-        for (uint j = 0; j < pc.operationCount; j++)
-            if (operations[j].arg2 == int(i)) { consumed = true; break; }
-        if (consumed) continue;
+float sdf(Object o, vec3 p){
+    float d;
+    if(o.type == 0) d=sdf_sphere(o.xyzr, p);
+    else if(o.type == 1) d = 0; //todo: cube SDF
 
-        float a = sphereSDF(q, spheres[i]);
-        for (uint j = 0; j < pc.operationCount; j++) {
-            if (operations[j].arg1 != int(i)) continue;
-            float b = sphereSDF(q, spheres[operations[j].arg2]);
-            if      (operations[j].type == 1) a = unionf(a, b, operations[j].k);
-            else if (operations[j].type == 2) a = intersectionf(a, b, operations[j].k);
-            else if (operations[j].type == 3) a = diffrencef(a, b);
-        }
-        if(!consumed)d = min(d, a);
-    }
     return d;
+}
+
+float preformOp(uint type, float a, float b, float k){
+    if(type == 2) return min(a,b);  //union
+    else if(type == 3)return max(a,b); //intersection
+    else if(type == 4)return max(a, -b); //difference
+}
+bool isPrimitive(Object o){
+    return o.type <= 1u; // SPHERE = 0, CUBE = 1
+}
+const uint STACK_SIZE = 32;
+float sceneSDF(vec3 p) {
+    uint sp = 0;
+    float stack[STACK_SIZE];
+    vec3 q = repeat(p, CELL);
+    for (uint i = 0; i < pc.objCount; i++) {
+        Object obj = objects[i];
+        if(isPrimitive(obj)){
+            stack[sp++] = sdf(obj, p);
+        }
+        else{
+            float a = stack[--sp];
+            float b = stack[--sp];
+            stack[sp++] = preformOp(obj.type, a, b, obj.k);
+        }
+    }
+    return stack[0];
 }
 vec3 calcNormal(vec3 p) {
     const vec2 e = vec2(0.001, 0.0);

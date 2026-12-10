@@ -10,6 +10,45 @@
 #include <stdlib.h>
 #include <vulkan/vulkan.h>
 
+void bindPerImageDescriptors(State *state) {
+    VkDescriptorSetLayoutBinding bindings[] = {
+        {.binding = 0,
+         .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+         .descriptorCount = 1,
+         .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT}
+    };
+
+    PANIC_IF(vkCreateDescriptorSetLayout(
+             state->context.device,
+             &(VkDescriptorSetLayoutCreateInfo){
+                 .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+                 .bindingCount = ARRAY_COUNT(bindings),
+                 .pBindings = bindings},
+             state->config.allocator, &state->renderer.descriptor.perImagelayout),
+         "Couldn't create descriptor set layout\n");
+}
+void bindSingleDescriptor(State *state) {
+    VkDescriptorSetLayoutBinding bindings[] = {
+        {.binding = 0,
+         .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+         .descriptorCount = 1,
+         .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
+    };
+
+    PANIC_IF(vkCreateDescriptorSetLayout(
+             state->context.device,
+             &(VkDescriptorSetLayoutCreateInfo){
+                 .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+                 .bindingCount = ARRAY_COUNT(bindings),
+                 .pBindings = bindings},
+             state->config.allocator, &state->renderer.descriptor.singleLayout),
+         "Couldn't create descriptor set layout\n");
+}
+void bindDescriptors(State *state) {
+    bindPerImageDescriptors(state);
+    bindSingleDescriptor(state);
+}
+
 void createComputePipeline(State *state) {
   size_t shaderSize;
   uint32_t *shaderCode =
@@ -26,42 +65,23 @@ void createComputePipeline(State *state) {
                state->config.allocator, &shaderModule),
            "Couldn't create compute shader module\n");
 
-  VkDescriptorSetLayoutBinding bindings[] = {
-      {.binding = 0,
-       .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
-       .descriptorCount = 1,
-       .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
-      {.binding = 1,
-       .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
-       .descriptorCount = 1,
-       .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
-{.binding = 2,
-.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
-.descriptorCount = 1,
-.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT},
-  };
-  PANIC_IF(vkCreateDescriptorSetLayout(
-               state->context.device,
-               &(VkDescriptorSetLayoutCreateInfo){
-                   .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
-                   .bindingCount = ARRAY_COUNT(bindings),
-                   .pBindings = bindings},
-               state->config.allocator, &state->renderer.descriptorSetLayout),
-           "Couldn't create descriptor set layout\n");
-
-  PANIC_IF(vkCreatePipelineLayout(
-               state->context.device,
-               &(VkPipelineLayoutCreateInfo){
-                   .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-                   .setLayoutCount = 1,
-                   .pSetLayouts = &state->renderer.descriptorSetLayout,
-                   .pushConstantRangeCount = 1,
-                   .pPushConstantRanges =
-                       &(VkPushConstantRange){.stageFlags =
-                                                  VK_SHADER_STAGE_COMPUTE_BIT,
-                                              .size = sizeof(PushConstants)}},
-               state->config.allocator, &state->renderer.computePipelineLayout),
-           "Couldn't create pipeline layout\n");
+    VkDescriptorSetLayout layouts[] = {
+        state->renderer.descriptor.singleLayout,
+        state->renderer.descriptor.perImagelayout,
+    };
+    PANIC_IF(vkCreatePipelineLayout(
+             state->context.device,
+             &(VkPipelineLayoutCreateInfo){
+                 .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+                 .setLayoutCount = 2,
+                 .pSetLayouts =layouts,
+                 .pushConstantRangeCount = 1,
+                 .pPushConstantRanges =
+                     &(VkPushConstantRange){.stageFlags =
+                                                VK_SHADER_STAGE_COMPUTE_BIT,
+                                            .size = sizeof(PushConstants)}},
+             state->config.allocator, &state->renderer.computePipelineLayout),
+         "Couldn't create pipeline layout\n");
 
   PANIC_IF(
       vkCreateComputePipelines(
@@ -87,9 +107,102 @@ void destroyComputePipeline(State *state) {
   vkDestroyPipelineLayout(state->context.device,
                           state->renderer.computePipelineLayout,
                           state->config.allocator);
-  vkDestroyDescriptorSetLayout(state->context.device,
-                               state->renderer.descriptorSetLayout,
-                               state->config.allocator);
+}
+
+
+void createDescriptorPool(State *state) {
+    uint32_t imageCount = state->window.swapchain.imageCount;
+    VkDescriptorPoolSize poolSizes[] = {
+        {.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+         .descriptorCount = 1},
+        {.type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+            .descriptorCount = imageCount}
+    };
+
+    PANIC_IF(vkCreateDescriptorPool(
+                 state->context.device,
+                 &(VkDescriptorPoolCreateInfo){
+                     .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+                     .maxSets = imageCount + 1,
+                     .poolSizeCount = ARRAY_COUNT(poolSizes),
+                     .pPoolSizes = poolSizes,
+                 },
+                 state->config.allocator, &state->renderer.descriptor.descriptorPool),
+             "Couldn't create descriptor pool\n");
+}
+void createPerImageDescriptor(State *state) {
+    uint32_t imageCount = state->window.swapchain.imageCount;
+    state->renderer.descriptor.perImageSets = malloc(imageCount * sizeof(VkDescriptorSet));
+    VkDescriptorSetLayout *layouts = malloc(imageCount * sizeof(VkDescriptorSetLayout));
+
+    PANIC_IF(!state->renderer.descriptor.perImagelayout || !layouts,
+            "Couldn't allocate descriptor set arrays\n");
+
+    for (uint32_t i = 0; i < imageCount; i++)
+        layouts[i] = state->renderer.descriptor.perImagelayout;
+
+    PANIC_IF(vkAllocateDescriptorSets(
+                 state->context.device,
+                 &(VkDescriptorSetAllocateInfo){
+                     .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+                     .descriptorPool = state->renderer.descriptor.descriptorPool,
+                     .descriptorSetCount = imageCount,
+                     .pSetLayouts = layouts},
+                 state->renderer.descriptor.perImageSets),
+             "Couldn't allocate descriptor sets\n");
+    free(layouts);
+
+    for (uint32_t i = 0; i < imageCount; i++) {
+        VkWriteDescriptorSet writes[] = {
+            {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+             .dstSet = state->renderer.descriptor.perImageSets[i],
+             .dstBinding = 0,
+             .descriptorCount = 1,
+             .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+             .pImageInfo =
+                 &(VkDescriptorImageInfo){
+                     .imageView = state->window.swapchain.imageViews[i],
+                     .imageLayout =
+                         VK_IMAGE_LAYOUT_GENERAL}},
+        };
+        vkUpdateDescriptorSets(state->context.device, ARRAY_COUNT(writes), writes, 0, NULL);
+
+    }
+}
+void createSingleDescriptor(State *state) {
+    PANIC_IF(vkAllocateDescriptorSets(state->context.device, &(VkDescriptorSetAllocateInfo){
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+        .descriptorPool = state->renderer.descriptor.descriptorPool,
+        .descriptorSetCount = 1,
+        .pSetLayouts = &state->renderer.descriptor.singleLayout}, &state->renderer.descriptor.singleSet),
+        "Couldn't allocate descriptor sets\n");
+
+    VkWriteDescriptorSet writes[] = {
+        {
+            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            .dstSet = state->renderer.descriptor.singleSet,
+            .dstBinding = 0,
+            .descriptorCount = 1,
+            .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+            .pBufferInfo = &(VkDescriptorBufferInfo){
+            .buffer = state->data.objBuffer.handle,
+            .offset = 0,
+            .range = VK_WHOLE_SIZE,}
+        }
+    };
+    vkUpdateDescriptorSets(state->context.device, 1, writes, 0, NULL);
+}
+void createDescriptors(State *state) {
+    createDescriptorPool(state);
+    createPerImageDescriptor(state);
+    createSingleDescriptor(state);
+}
+
+void destroyDescriptors(State *state) {
+    vkDestroyDescriptorPool(state->context.device, state->renderer.descriptor.descriptorPool, state->config.allocator); //everything allocated from that pool is being destroyed
+    vkDestroyDescriptorSetLayout(state->context.device, state->renderer.descriptor.singleLayout, state->config.allocator);
+    vkDestroyDescriptorSetLayout(state->context.device, state->renderer.descriptor.perImagelayout, state->config.allocator);
+    free(state->renderer.descriptor.perImageSets);
 }
 
 void createCommandPool(State *state) {
@@ -176,11 +289,9 @@ void destroySyncObjects(State *state) {
 }
 
 void createRenderer(State *state) {
-  createComputePipeline(state);
-
-    writeInterpretedBuffers(state);
-  createSphereBuffer(state);
-    createOperationBuffer(state);
+  bindDescriptors(state);
+    createComputePipeline(state);
+    createObjectBuffer(state);
   createDescriptors(state);
 
   createCommandPool(state);
@@ -195,8 +306,7 @@ void destroyRenderer(State *state) {
   destroyCommandPool(state);
   free(state->renderer.commandBuffers);
   destroyDescriptors(state);
-    destroyOperationBuffer(state);
-  destroySphereBuffer(state);
+    destroyObjectBuffer(state);
   destroyComputePipeline(state);
 }
 void recordCommandBuffer(State *state) {
@@ -210,8 +320,8 @@ void recordCommandBuffer(State *state) {
       .cameraData = {(float)extent.width, (float)extent.height,
                      glm_rad(state->config.fov)}, // shader expects radians
       .boundingRadius = state->config.boundingRadius,
-      .sphereCount = state->renderer.sphereData.objectCount,
-      .operationCount = state->renderer.operationData.objectCount,
+      .objectCount = state->data.objBuffer.objectCount,
+
   };
   glm_vec3_copy(state->player.position, pushConstants.playerPosition);
   glm_vec3_copy(state->player.rotation, pushConstants.playerRotation);
@@ -248,9 +358,13 @@ void recordCommandBuffer(State *state) {
   vkCmdPushConstants(commandBuffer, state->renderer.computePipelineLayout,
                      VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(PushConstants),
                      &pushConstants);
+    VkDescriptorSet sets[] = {
+        state->renderer.descriptor.singleSet,                 // set = 0
+        state->renderer.descriptor.perImageSets[imageIndex],  // set = 1
+    };
   vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_COMPUTE,
-                          state->renderer.computePipelineLayout, 0, 1,
-                          &state->renderer.descriptorSets[imageIndex], 0, NULL);
+                          state->renderer.computePipelineLayout, 0, 2,
+                          sets, 0, NULL);
 
   vkCmdDispatch(commandBuffer, (extent.width + 7) / 8, (extent.height + 7) / 8,
                 1);
