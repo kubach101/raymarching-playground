@@ -10,13 +10,15 @@ int main(void) {
         {
             .type = SPHERE,
             .xyzr = {0.0f, 0.0f, 0.0f, 1.0f},
+            .color = {0.0f, 1.0f, 0.0f,},
         },
         {
         .type = SPHERE,
         .xyzr = {0.5f, 0.0f, 0.0f, 1.0f},
+            .color = {1.0f, 0.0f, 0.0f},
         },
         {
-        .type = DIFFERENCE,
+        .type = UNION,
         }
     };
 

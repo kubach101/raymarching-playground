@@ -52,7 +52,7 @@ void bindDescriptors(State *state) {
 void createComputePipeline(State *state) {
   size_t shaderSize;
   uint32_t *shaderCode =
-      readShader("raymarching.comp.spv", &shaderSize);
+      readShader("raymarching.v2.comp.spv", &shaderSize);
 
   VkShaderModule shaderModule;
   PANIC_IF(vkCreateShaderModule(

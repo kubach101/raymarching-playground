@@ -7,12 +7,19 @@ struct Object{
     vec4 xyzr;  // offset 0  (pos, sphere radius)
     vec4 qrot;  // offset 16 (rotation quaternion, w last)
     vec4 dimk;  // offset 32 (cube size in xyz)
-    float k;    // offset 48 (smoothing)
+    vec3 color;   // offset 48 (smoothing)
     uint type;  // offset 52
 };
+
+struct OutInfo{
+    float sfd;
+    vec3 color;
+};
+
 layout(std430, set = 0, binding = 0) readonly buffer ObjBuffer{
     Object objects[];
 };
+
 layout(set = 1, binding = 0) uniform writeonly image2D outImage;
 layout(push_constant) uniform PushConstants {
     vec3  playerPosition;
@@ -34,8 +41,6 @@ vec3 repeat(vec3 p, vec3 c) {
     return p - c * round(p / c);   // komórka wycentrowana w 0, zakres [-c/2, c/2]
 }
 //boolean operators:
-
-
 float sdf(Object o, vec3 p){
     float d;
     if(o.type == 0) d=sdf_sphere(o.xyzr, p);
@@ -47,7 +52,7 @@ float sdf(Object o, vec3 p){
 float preformOp(uint type, float a, float b, float k){
     if(type == 2) return min(a,b);  //union
     else if(type == 3)return max(a,b); //intersection
-    else if(type == 4)return max(a, -b); //difference
+    else if(type == 4)return max(b, -a); //difference
 }
 bool isPrimitive(Object o){
     return o.type <= 1u; // SPHERE = 0, CUBE = 1

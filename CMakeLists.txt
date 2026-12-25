@@ -62,7 +62,7 @@ target_compile_definitions(raymarching PRIVATE GLFW_INCLUDE_VULKAN)
 find_program(GLSLC glslc HINTS $ENV{VULKAN_SDK}/bin $ENV{VULKAN_SDK}/Bin REQUIRED)
 
 set(SHADER_SOURCES
-        ${CMAKE_SOURCE_DIR}/shaders/raymarching.comp)
+        ${CMAKE_SOURCE_DIR}/shaders/raymarching.v2.comp)
 
 set(SHADER_OUTPUT_DIR ${CMAKE_BINARY_DIR}/shaders)
 

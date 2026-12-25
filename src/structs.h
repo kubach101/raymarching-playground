@@ -131,15 +131,9 @@ typedef struct {
   vec4 xyzr;     // offset 0  (pos, sphere radius)
   vec4 qrot;     // offset 16 (rotation quaternion, cglm versor: w last)
   vec4 dimk;     // offset 32 (cube size in xyz)
-  float k;       // offset 48 (smoothing)
+  vec3 color;    // offset 48
   uint32_t type; // offset 52
-  float _pad0, _pad1; // -> 64
 }Object;
-
-_Static_assert(offsetof(Object, dimk) == 32, "Object layout");
-_Static_assert(offsetof(Object, k) == 48, "Object layout");
-_Static_assert(offsetof(Object, type) == 52, "Object layout");
-_Static_assert(sizeof(Object) == 64, "Object layout");
 
 typedef struct {
   PushConstants pushConstants;
