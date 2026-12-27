@@ -8,18 +8,29 @@ int main(void) {
 
     Object objects[] = {
         {
-            .type = SPHERE,
-            .xyzr = {0.0f, 0.0f, 0.0f, 1.0f},
-            .color = {0.0f, 1.0f, 0.0f,},
-        },
-        {
-        .type = SPHERE,
-        .xyzr = {0.5f, 0.0f, 0.0f, 1.0f},
+            .type =BOX,
+            .xyzr = {0.0f, 0.0f, 0.0f, 0.2f},
+            .dimk = {1.0f, 1.0f, 1.0f},
+            .qrot = {0.57735f, 0.57735f, 0.57735f, 0.0f}, // must be unit length
             .color = {1.0f, 0.0f, 0.0f},
         },
         {
-        .type = UNION,
-        }
+            .type = SPHERE,
+            .xyzr = {0.0f, 0.0f, 0.0f, 0.6f},
+            .color = {0.0f, 1.0f, 0.0f},
+        },
+        {
+        .type = DIFFERENCE,
+        },
+        {
+            .type = CYLINDER,
+            .xyzr = {1.0f, 0.0f, 2.0f, 0.0f},
+            .dimk = {1.0f, 1.5f, 1.0f, 1.0f},
+.qrot = {0.408248f, 0.408248f, 0.408248f, 0.707107f},
+            .color = {0.0f, 0.0f, 1.0f},
+        },
+        {
+        .type = UNION,}
     };
 
   State state ={
@@ -38,6 +49,7 @@ int main(void) {
               .fov = 45.0f,
               .boundingRadius = 160.0f,
           },
+      .player = {.position = {0.0f, 0.0f, -4.0f}},
       .data = {
       .objects = objects,
       .objBuffer={

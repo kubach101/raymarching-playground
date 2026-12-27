@@ -157,10 +157,11 @@ enum swapchainBuffering {
 
 enum operationTypes {
     SPHERE = 0,
-    CUBE = 1,
-    UNION = 2,
-   INTERSECTION = 3,
-  DIFFERENCE = 4,
+    BOX  = 1,
+    CYLINDER = 2,
+    UNION = 3,
+   INTERSECTION = 4,
+  DIFFERENCE = 5,
 };
 
 enum DescriptorSetCount {

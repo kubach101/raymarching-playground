@@ -165,6 +165,7 @@ void createSwapchainImageViews(State *state) {
                 .format = state->window.swapchain.format,
                 .image = state->window.swapchain.images[i],
                 .components = state->config.swapchainComponentsMapping,
+                
                 .subresourceRange =
                     (VkImageSubresourceRange){.aspectMask =
                                                   VK_IMAGE_ASPECT_COLOR_BIT,
